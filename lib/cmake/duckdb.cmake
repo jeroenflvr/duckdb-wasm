@@ -1,0 +1,118 @@
+include(ExternalProject)
+
+# DuckDB
+
+set(DUCKDB_BUILD_TYPE ${CMAKE_BUILD_TYPE})
+if(EMSCRIPTEN)
+  set(DUCKDB_BUILD_TYPE Release)
+endif()
+
+set(DUCKDB_CORE_DIR "${CMAKE_SOURCE_DIR}/../submodules/duckdb")
+if(DUCKDB_LOCATION)
+  set(DUCKDB_CORE_DIR ${DUCKDB_LOCATION})
+endif()
+
+set(DUCKDB_CXX_FLAGS "${DUCKDB_CXX_FLAGS} -Wno-unqualified-std-cast-call -DDUCKDB_DEBUG_NO_SAFETY -DDUCKDB_FROM_DUCKDB_WASM")
+message("DUCKDB_CXX_FLAGS=${DUCKDB_CXX_FLAGS}")
+
+set(DUCKDB_EXTENSIONS "json;core_functions")
+# Escape semicolons in DUCKDB_EXTENSIONS before passing to ExternalProject_Add
+string(REPLACE ";" "$<SEMICOLON>" DUCKDB_EXTENSIONS_PACKED "${DUCKDB_EXTENSIONS}")
+
+set(USE_WASM_THREADS FALSE)
+if(DUCKDB_PLATFORM STREQUAL "wasm_threads")
+  set(USE_WASM_THREADS TRUE)
+endif()
+
+ExternalProject_Add(
+  duckdb_ep
+  SOURCE_DIR "${DUCKDB_CORE_DIR}"
+  PREFIX "${CMAKE_BINARY_DIR}/third_party/duckdb"
+  INSTALL_DIR "${CMAKE_BINARY_DIR}/third_party/duckdb/install"
+  CMAKE_ARGS -G${CMAKE_GENERATOR}
+             -DCMAKE_CXX_STANDARD=17
+             -DLOCAL_EXTENSION_REPO="../../build/extension_repository"
+             -DCMAKE_CXX_FLAGS=${DUCKDB_CXX_FLAGS}
+             -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+             -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
+             -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}
+             -DCMAKE_MODULE_PATH=${CMAKE_MODULE_PATH}
+             -DCMAKE_BUILD_TYPE=${DUCKDB_BUILD_TYPE}
+             -DCMAKE_INSTALL_PREFIX=<INSTALL_DIR>
+             -DDUCKDB_EXTENSION_CONFIGS=${CMAKE_SOURCE_DIR}/../extension_config_wasm.cmake
+             -DOPENSSL_ROOT_DIR=/opt/homebrew/opt/openssl@3
+             -DOPENSSL_INCLUDE_DIR=/opt/homebrew/opt/openssl@3/include
+             -DOPENSSL_CRYPTO_LIBRARY=/opt/homebrew/opt/openssl@3/lib/libcrypto.a
+             -DCURL_INCLUDE_DIR=/opt/homebrew/opt/curl/include
+             -DCURL_LIBRARY=/opt/homebrew/opt/curl/lib/libcurl.a
+             -DBUILD_EXTENSIONS=${DUCKDB_EXTENSIONS_PACKED}
+             -DSKIP_EXTENSIONS=jemalloc
+             -DBUILD_SHELL=FALSE
+             -DBUILD_UNITTESTS=FALSE
+             -DDISABLE_BUILTIN_EXTENSIONS=TRUE
+             -DUSE_WASM_THREADS=${USE_WASM_THREADS}
+             -DDUCKDB_EXPLICIT_PLATFORM=${DUCKDB_EXPLICIT_PLATFORM}
+             -DSMALLER_BINARY=1
+  BUILD_BYPRODUCTS
+    <INSTALL_DIR>/lib/libduckdb_static.a
+    <INSTALL_DIR>/lib/libduckdb_fmt.a
+    <INSTALL_DIR>/lib/libduckdb_utf8proc.a
+    <INSTALL_DIR>/lib/libduckdb_fastpforlib.a
+    <INSTALL_DIR>/lib/libparquet_extension.a
+    <INSTALL_DIR>/lib/libcore_functions_extension.a
+    <INSTALL_DIR>/lib/libduckdb_generated_extension_loader.a
+    <INSTALL_DIR>/lib/libjson_extension.a)
+
+ExternalProject_Get_Property(duckdb_ep install_dir)
+ExternalProject_Get_Property(duckdb_ep binary_dir)
+
+set(DUCKDB_SOURCE_DIR "${DUCKDB_CORE_DIR}")
+set(DUCKDB_INCLUDE_DIR "${install_dir}/include")
+set(DUCKDB_UTF8PROC_INCLUDE_DIR
+    "${DUCKDB_SOURCE_DIR}/third_party/utf8proc/include")
+set(DUCKDB_RE2_INCLUDE_DIR
+    "${DUCKDB_SOURCE_DIR}/third_party/re2")
+set(DUCKDB_FMT_INCLUDE_DIR "${DUCKDB_SOURCE_DIR}/third_party/fmt/include")
+set(DUCKDB_LIBRARY_PATH "${install_dir}/lib/libduckdb_static.a")
+file(MAKE_DIRECTORY ${DUCKDB_INCLUDE_DIR})
+
+add_library(duckdb STATIC IMPORTED)
+set_property(TARGET duckdb PROPERTY IMPORTED_LOCATION ${DUCKDB_LIBRARY_PATH})
+
+target_link_libraries(
+  duckdb
+#  INTERFACE ${install_dir}/lib/libduckdb_fmt.a
+#  INTERFACE ${install_dir}/lib/libduckdb_utf8proc.a
+#  INTERFACE ${install_dir}/lib/libduckdb_fastpforlib.a
+  INTERFACE ${install_dir}/lib/libcore_functions_extension.a
+  INTERFACE ${install_dir}/lib/libduckdb_generated_extension_loader.a
+  INTERFACE dl)
+
+target_include_directories(
+  duckdb
+  INTERFACE ${DUCKDB_INCLUDE_DIR}
+  INTERFACE ${DUCKDB_FMT_INCLUDE_DIR}
+  INTERFACE ${DUCKDB_UTF8PROC_INCLUDE_DIR}
+  INTERFACE ${DUCKDB_RE2_INCLUDE_DIR}
+  INTERFACE ${DUCKDB_SOURCE_DIR}/third_party/parquet
+  INTERFACE ${DUCKDB_SOURCE_DIR}/third_party/yyjson
+  INTERFACE ${DUCKDB_SOURCE_DIR}/third_party/snappy
+  INTERFACE ${DUCKDB_SOURCE_DIR}/third_party/miniz
+  INTERFACE ${DUCKDB_SOURCE_DIR}/third_party/thrift
+  INTERFACE ${DUCKDB_SOURCE_DIR}/third_party/zstd)
+
+add_library(duckdb_parquet STATIC IMPORTED)
+set_property(TARGET duckdb_parquet PROPERTY IMPORTED_LOCATION ${install_dir}/lib/libparquet_extension.a)
+target_include_directories(duckdb_parquet INTERFACE ${DUCKDB_SOURCE_DIR}/extension/parquet/include)
+
+add_library(duckdb_json STATIC IMPORTED)
+set_property(TARGET duckdb_json PROPERTY IMPORTED_LOCATION ${install_dir}/lib/libjson_extension.a)
+target_include_directories(duckdb_json INTERFACE ${DUCKDB_SOURCE_DIR}/extension/json/include)
+
+add_library(duckdb_core_functions STATIC IMPORTED)
+set_property(TARGET duckdb_core_functions PROPERTY IMPORTED_LOCATION ${install_dir}/lib/libcore_functions_extension.a)
+target_include_directories(duckdb_core_functions INTERFACE ${DUCKDB_SOURCE_DIR}/extension/json/include)
+
+add_dependencies(duckdb duckdb_ep)
+add_dependencies(duckdb_parquet duckdb_ep)
+add_dependencies(duckdb_json duckdb_ep)
