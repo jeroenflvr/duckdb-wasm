@@ -698,7 +698,14 @@ impl Shell {
                         "   https://github.com/duckdb/duckdb-wasm\r\n",
                         "\r\n",
                         "{bold}Feedback:{normal}\r\n",
-                        "   https://github.com/duckdb/duckdb-wasm/discussions\r\n"
+                        "   https://github.com/duckdb/duckdb-wasm/discussions\r\n",
+                        "\r\n",
+                        "{bold}DataPress|datap-rs:{normal}\r\n",
+                        "   https://docs.datap.rs.org\r\n",
+                        "\r\n",
+                        "{bold}contact:{normal}\r\n",
+                        "   mailto:jeroen@flexworks.eu\r\n",
+
                     ),
                     bold = vt100::MODE_BOLD,
                     normal = vt100::MODES_OFF

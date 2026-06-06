@@ -1,0 +1,71 @@
+# https://taskfile.dev
+#
+# Build the DuckDB-Wasm library + shell and publish the assets into the
+# fast-api docs (../fast-api/docs/external).
+#
+# Usage:
+#   task            # build (debug) and publish
+#   task build      # build both packages (debug)
+#   task publish    # copy built assets to the destination
+#   task release    # build (release) and publish
+
+version: '3'
+
+vars:
+  DEST: '../fast-api/docs/external'
+  YARN: 'corepack yarn'
+
+tasks:
+  default:
+    desc: Build (debug) and publish assets to the fast-api docs
+    cmds:
+      - task: build
+      - task: publish
+
+  release:
+    desc: Build (release) and publish assets to the fast-api docs
+    cmds:
+      - task: build:release
+      - task: publish
+
+  build:
+    desc: Build duckdb-wasm and duckdb-wasm-shell (debug)
+    cmds:
+      - task: build:duckdb
+      - task: build:shell
+
+  build:release:
+    desc: Build duckdb-wasm and duckdb-wasm-shell (release)
+    cmds:
+      - task: build:duckdb:release
+      - task: build:shell:release
+
+  build:duckdb:
+    desc: Build the @duckdb/duckdb-wasm package (debug)
+    cmds:
+      - '{{.YARN}} workspace @duckdb/duckdb-wasm build:debug'
+
+  build:duckdb:release:
+    desc: Build the @duckdb/duckdb-wasm package (release)
+    cmds:
+      - '{{.YARN}} workspace @duckdb/duckdb-wasm build:release'
+
+  build:shell:
+    desc: Build the @duckdb/duckdb-wasm-shell package (debug)
+    cmds:
+      - '{{.YARN}} workspace @duckdb/duckdb-wasm-shell build:debug'
+
+  build:shell:release:
+    desc: Build the @duckdb/duckdb-wasm-shell package (release)
+    cmds:
+      - '{{.YARN}} workspace @duckdb/duckdb-wasm-shell build:release'
+
+  publish:
+    desc: Copy the built DuckDB-Wasm + shell assets to {{.DEST}}
+    cmds:
+      - scripts/export_shell_assets.sh '{{.DEST}}'
+
+  clean:
+    desc: Remove published assets from {{.DEST}}
+    cmds:
+      - rm -rf '{{.DEST}}'
