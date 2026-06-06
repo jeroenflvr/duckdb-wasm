@@ -728,7 +728,7 @@ impl Shell {
                         "  WHERE c_nationkey = n_nationkey GROUP BY n_name;\r\n",
                         "\r\n",
                         "{bold}local quack example (datap-rs):{normal}\r\n",
-                        "  ATTACH 'quack:localhost' AS localdb (TOKEN 'analytics-token');\r\n",
+                        "  ATTACH 'quack:localhost' AS localdb (TOKEN 'analytics-token', DISABLE_SSL true);\r\n",
                         "  USE localdb;\r\n",
                         "  SELECT state, count(*) AS cnt FROM accidents GROUP BY state ORDER BY cnt DESC, state ASC LIMIT 10;\r\n",
                     ),
